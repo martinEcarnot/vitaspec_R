@@ -253,7 +253,7 @@ library(openxlsx)
 load("Vitaspec_fruit_models")
 param=read.csv("Vitaspec_fruit_param.csv")
 
-f="/home/ecarnot/Documents/INRA/Projets/VitaSPEC/spectres/spectres cinétique/FRAIS/"
+f="/home/ecarnot/Documents/INRA/Projets/VitaSPEC/spectres/spectres cinétique/1 mois/"
 ld=list.dirs(f, recursive = FALSE)
 spnew=NULL
 for (i in 1:length(ld)) {
