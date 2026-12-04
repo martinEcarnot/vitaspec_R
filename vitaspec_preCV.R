@@ -23,7 +23,7 @@ for (j in 1:length(list_pre)) {  # 1:
 
   # generate sgm list for Leave-one-out
   # segm <- list(rep1 = as.list(1:nrow(xp)))
-  segm <- segmkf(n = nrow(xp), K = 3)
+  segm <- segmkf(n = nrow(xp), K = K)
   if (fun=="lwplsr") {
     pars=mpars(nlvdis = 5, diss = "mahal", h = c(1, Inf), k = c(10, 20))
     fmc = gcvlv(xp, y,segm,score = r2, fun = get(fun), pars=pars, nlv = 1:ncomp, verb = F)  # !!! pas cor2 avec LOO 
@@ -31,7 +31,6 @@ for (j in 1:length(list_pre)) {  # 1:
   else {
     fmc = gcvlv(xp, y,segm,score = r2, fun = get(fun), nlv = 1:ncomp, verb = F)  # !!! pas cor2 avec LOO 
   }
-# browser()
   fmtt=append(fmtt, list(fmc)) # fmttn=append(fmttn, list(fm))
   r2_tt[,j] = mser(fmc)$cor2  # r2_tt[,j] = mse(fm, ~ ncomp)$cor2
   pf=t(list_pre[[j]])  # # list(seqlo[j], 2151-seqlo[j+4])
@@ -39,7 +38,7 @@ for (j in 1:length(list_pre)) {  # 1:
   pf=paste0(pf, collapse = "_")
   pftot=c(pftot,pf)
 }
-best_pre_lo=which(r2_tt == max(r2_tt[2:14,]), arr.ind = TRUE)[1,]
+best_pre_lo=which(r2_tt == max(r2_tt[2:ncomp,]), arr.ind = TRUE)[1,]
 if (plotLV) {
   matplot(r2_tt, type = 'l', lty = 1, col = 1:ncol(r2_tt), ylab="R2_Validation_Croisée", xlab="Nombre de Variables Latentes")
   title(titl)
