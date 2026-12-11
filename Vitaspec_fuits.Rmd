@@ -23,6 +23,7 @@ knitr::opts_chunk$set(echo = TRUE)
 
 # Load & Save data
 ```{r eval=FALSE, include=FALSE}
+gc()
 library(nirsextra)
 library(plyr)
 source("vitaspec_load.R")
@@ -45,7 +46,9 @@ dirs_vita <- grep("_Vita", dirs, value = TRUE)  # Garder ceux qui contiennent "V
 dirs <- grep("HR", dirs_vita, value = TRUE, invert = TRUE) # Enlever ceux qui contiennent "HR"
 sp=merge(vitaspec_load(paste0(d0,"spectres/"),dirs[1]),vitaspec_load(paste0(d0,"spectres/"),dirs[2]),by="spname",all=TRUE)
 for (i in 3:(length(dirs))) {sp=merge(sp,vitaspec_load(paste0(d0,"spectres/"),dirs[i]),by="spname",all=TRUE)}
-sp= sp[-grep("Spectrum", sp$spname),]
+gc()
+keep <- !grepl("Spectrum", sp$spname)
+sp <- sp[keep, , drop = FALSE] 
 sp$ech=sub("-.*", "", sp$spname)
 sp$rep=as.numeric(substr(sp$spname,nchar(sp$spname)-4,nchar(sp$spname)))
 
@@ -94,7 +97,7 @@ for (k in 1:3) { #length(condition_spectr)) {
       idparam="exo_frais"
   } else if (k==3) { 
       cat("\n\n\\pagebreak\n")
-      sp$x=sp$x20240405_VitaSPEC_S_DIADE
+      sp$x=sp$x20240405_Vitaspec_S_DIADE
       iokS25=which(!is.na(sp$x20250313_Vitaspec_S_DIADE[,1]))
       sp$x[iokS25,] = sp$x20250313_Vitaspec_S_DIADE[iokS25,]
       sp=sp[!is.na(sp$x[,1]),]
@@ -234,8 +237,6 @@ plotxy(fm$T[, c(1,2)], group = spm$annee)
 #           clabel = 0.7, col = couleur, sub = names(pca.nirs)[i], csub=2, possub="topleft")
 
 ```
-
-
 
 
 
@@ -391,5 +392,67 @@ plotsp(sp)
 fm <- plsrda(sp$xp[i24,], sp$tissue[i24], nlv = 8)
 pred = predict(fm, sp$xp[-i24,])
 err(pred$pred, sp$tissue[-i24])
+```
+
+
+# Extract only one type of spectra
+```{r, warning=FALSE}
+load("vitaspec_fruit")
+sp$x=sp$x20240405_Vitaspec_S_DIADE
+iokS25=which(!is.na(sp$x20250313_Vitaspec_S_DIADE[,1]))
+sp$x[iokS25,] = sp$x20250313_Vitaspec_S_DIADE[iokS25,]
+sp_DIADE_sec=sp[!is.na(sp$x[,1]),]
+sp_DIADE_sec=sp_DIADE_sec[sp_DIADE_sec$x[,500]>0.1,]  # Exclude spectra with low absorbance at 850nm
+
+# Moyenne des rép
+sp_DIADE_sec_moy=aggregate(sp_DIADE_sec,by=list(sp_DIADE_sec$ech), mean)
+sp_DIADE_sec_moy$x=as.matrix(aggregate(sp_DIADE_sec$x, list(sp_DIADE_sec$ech), mean)[,-1])
+sp_DIADE_sec_moy$ech=sp_DIADE_sec_moy$Group.1; sp_DIADE_sec_moy=sp_DIADE_sec_moy[,-1] 
+colm_ok= 22+ which(!is.na(colMeans(sp_DIADE_sec_moy[,23:71], na.rm = TRUE)))
+colm_ok=c(which(colnames(sp_DIADE_sec_moy)=="ech" | colnames(sp_DIADE_sec_moy)=="x"), colm_ok)
+sp_DIADE_sec_moy = sp_DIADE_sec_moy[,c(colm_ok)]
+
+# Save for other ML processings
+write.table(sp_DIADE_sec_moy$x, file = "/home/ecarnot/Documents/INRA/Projets/VitaSPEC/data_pour_autres_ML/vitaspec_fruit_DIADE_sec_moy_x.csv", row.names = FALSE, quote = FALSE, sep = ";", dec = ",")
+write.table(sp_DIADE_sec_moy[,!(names(sp_DIADE_sec_moy) %in% "x")], file = "/home/ecarnot/Documents/INRA/Projets/VitaSPEC/data_pour_autres_ML/vitaspec_fruit_DIADE_sec_moy_y.csv", row.names = FALSE, quote = FALSE, sep = ";", dec = ",")
+```
+
+
+# Check if samples in common between different spectral acquisition sessions
+```{r}
+# Identify DIADE columns
+cols_dia <- grep("Vitaspec_S_DIADE", names(sp), value = TRUE)
+# create logical vectors for each column
+for(i in seq_along(cols_dia)){
+  vec <- !is.na(sp[[cols_dia[i]]][,1])
+  assign(paste0('any_non_na_rows', i), vec)
+}
+# Show counts per vector
+counts <- sapply(ls(pattern='any_non_na_rows'), function(x) sum(get(x)))
+print(counts)
+
+# Get spnames
+spnames_vec <- sp$spname
+# Identify vectors
+vec_names <- ls(pattern='^any_non_na_rows[0-9]+$')
+# Build list of spnames per vector where TRUE
+spnames_per_vec <- lapply(vec_names, function(v) {
+  idx <- get(v)
+  spnames_vec[idx]
+})
+names(spnames_per_vec) <- vec_names
+# Determine unique to each vector
+unique_per_vec <- lapply(seq_along(spnames_per_vec), function(i) {
+  other_idxs <- setdiff(seq_along(spnames_per_vec), i)
+  other_sp <- unlist(spnames_per_vec[other_idxs])
+  setdiff(spnames_per_vec[[i]], other_sp)
+})
+names(unique_per_vec) <- vec_names
+# Show counts and a few examples
+library(dplyr)
+res <- tibble(vector = vec_names,
+              total_TRUE = sapply(spnames_per_vec, length),
+              unique_TRUE = sapply(unique_per_vec, length))
+print(res)
 ```
 
